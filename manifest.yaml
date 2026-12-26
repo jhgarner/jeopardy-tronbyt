@@ -1,0 +1,7 @@
+---
+id: jeopardy-daily
+name: Jeopardy Daily
+summary: Daily Jeopardy clue
+desc: Shows one Jeopardy clue a day from Cluebase, plus yesterday's answer.
+author: jhgarner
+category: gaming
