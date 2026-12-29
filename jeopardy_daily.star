@@ -7,6 +7,7 @@ Author: jhgarner
 
 load("clues.tsv", clues_file = "file")
 load("render.star", "render")
+load("schema.star", "schema")
 load("time.star", "time")
 
 # Day 0. There's no "yesterday's answer" on this day.
@@ -18,26 +19,53 @@ WHITE = "#ffffff"
 
 WIDTH = 64
 HEIGHT = 32
-FRAME_MS = 90
+
+# Milliseconds per pixel of scrolling. Also the length of every frame.
+SCROLL_SPEEDS = {
+    "slow": 180,
+    "medium": 140,
+    "fast": 90,
+}
+DEFAULT_SPEED = "medium"
 
 def main(config):
+    frame_ms = SCROLL_SPEEDS[config.get("speed", DEFAULT_SPEED)]
     day = day_number(config)
     clues = clues_file.readall().strip().split("\n")
     today = get_clue(clues, day)
 
     scenes = [
-        hold(category_card(today), 2500),
-        clue_scene(today["clue"]),
+        hold(category_card(today), 2500, frame_ms),
+        clue_scene(today["clue"], frame_ms),
     ]
 
     if day > 0:
         yesterday = get_clue(clues, day - 1)
-        scenes.append(hold(answer_card(yesterday), 5000))
+        scenes.append(hold(answer_card(yesterday), 5000, frame_ms))
 
     return render.Root(
-        delay = FRAME_MS,
+        delay = frame_ms,
         show_full_animation = True,
         child = render.Sequence(children = scenes),
+    )
+
+def get_schema():
+    return schema.Schema(
+        version = "1",
+        fields = [
+            schema.Dropdown(
+                id = "speed",
+                name = "Scroll speed",
+                desc = "How fast long clues scroll.",
+                icon = "gaugeHigh",
+                default = DEFAULT_SPEED,
+                options = [
+                    schema.Option(display = "Slow", value = "slow"),
+                    schema.Option(display = "Medium", value = "medium"),
+                    schema.Option(display = "Fast", value = "fast"),
+                ],
+            ),
+        ],
     )
 
 # --- Choosing a clue ---
@@ -65,8 +93,8 @@ def get_clue(clues, day):
 
 # --- Drawing ---
 
-def hold(widget, ms):
-    return render.Animation(children = [widget] * (ms // FRAME_MS))
+def hold(widget, ms, frame_ms):
+    return render.Animation(children = [widget] * (ms // frame_ms))
 
 def fitted_text(text, height, color):
     """Centered text in the regular font, or a tiny one if it wouldn't fit."""
@@ -108,26 +136,38 @@ def category_card(clue):
         ),
     )
 
-def clue_scene(text):
-    scroller = render.Marquee(
+def clue_scene(text, frame_ms):
+    clue = render.WrappedText(
+        content = text,
+        font = "tb-8",
+        color = WHITE,
+        align = "center",
+        width = WIDTH,
+        wordbreak = True,
+    )
+
+    # Widgets can't report their size, but a marquee that scrolls its child
+    # right off the screen has one frame per pixel of the child's height.
+    height = render.Marquee(
         scroll_direction = "vertical",
         height = HEIGHT,
-        align = "center",
-        # Pause on the first lines, then scroll until the clue has left.
         offset_end = HEIGHT,
-        delay = 2000 // FRAME_MS,
-        child = render.WrappedText(
-            content = text,
-            font = "tb-8",
-            color = WHITE,
-            align = "center",
-            width = WIDTH,
-            wordbreak = True,
-        ),
+        child = clue,
+    ).frame_count()
+    if height <= HEIGHT:
+        return hold(render.Box(color = BLUE, child = clue), 6000, frame_ms)
+
+    # Pause on the first lines, scroll, then pause on the last lines.
+    last = height - HEIGHT
+    offsets = [0] * (2000 // frame_ms) + list(range(last)) + [last] * (2500 // frame_ms)
+    return render.Stack(
+        children = [
+            render.Box(color = BLUE),
+            render.Animation(
+                children = [render.Padding(pad = (0, -y, 0, 0), child = clue) for y in offsets],
+            ),
+        ],
     )
-    if scroller.frame_count() == 1:
-        return hold(render.Box(color = BLUE, child = scroller), 6000)
-    return render.Box(color = BLUE, child = scroller)
 
 def answer_card(clue):
     return render.Column(
