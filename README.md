@@ -20,9 +20,12 @@ The date changes at midnight in the timezone set for your device.
 
 2. In your Tronbyt server, open your device, choose **Add App**, and upload
    `jeopardy_daily.zip`.
-3. Add the uploaded app to the device and set its **Display Time** to 20 seconds
-   (23 for the slow scroll speed). The server moves on when that time is up, so
-   a shorter one can cut off yesterday's answer.
+3. Add the uploaded app to the device and set its **Display Time** to 10 seconds.
+   Leave **Show Full Animation** on Auto.
+
+Display Time is a minimum: the Tronbyt firmware only checks it between loops, so
+a loop always finishes, but another full one starts if there's any time left. A
+loop lasts 12 to 22 seconds, so 10 plays it exactly once.
 
 **Scroll speed** can be slow, medium (the default) or fast. The speed is the same
 every day, so longer clues take longer to show.
